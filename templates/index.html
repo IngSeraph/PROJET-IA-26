@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>NotebookChecker — ENASTIC</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #0891b2);
+      padding: 24px 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    }
+    header .logo { font-size: 2rem; }
+    header h1 { font-size: 1.6rem; font-weight: 700; }
+    header p  { font-size: 0.85rem; opacity: 0.75; margin-top: 2px; }
+    .badge {
+      margin-left: auto;
+      background: rgba(255,255,255,0.15);
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+    }
+
+    /* ── Layout ── */
+    main {
+      max-width: 960px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    /* ── Upload card ── */
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 36px;
+      margin-bottom: 28px;
+    }
+    .card h2 {
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+      color: #7dd3fc;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ── Drop zone ── */
+    .dropzone {
+      border: 2px dashed #0891b2;
+      border-radius: 12px;
+      padding: 48px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      background: #0f172a;
+    }
+    .dropzone:hover, .dropzone.drag-over {
+      border-color: #38bdf8;
+      background: #1e3a8a22;
+    }
+    .dropzone .icon { font-size: 3rem; margin-bottom: 12px; }
+    .dropzone p { color: #94a3b8; font-size: 0.95rem; }
+    .dropzone span { color: #38bdf8; font-weight: 600; }
+    #file-input { display: none; }
+    #file-name {
+      margin-top: 12px;
+      font-size: 0.9rem;
+      color: #34d399;
+      font-weight: 500;
+    }
+
+    /* ── Method selector ── */
+    .method-group {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .method-btn {
+      flex: 1;
+      padding: 12px;
+      border-radius: 10px;
+      border: 2px solid #334155;
+      background: #0f172a;
+      color: #94a3b8;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .method-btn.active {
+      border-color: #0891b2;
+      background: #0891b222;
+      color: #38bdf8;
+      font-weight: 600;
+    }
+
+    /* ── Bouton analyser ── */
+    #btn-analyze {
+      width: 100%;
+      margin-top: 24px;
+      padding: 16px;
+      background: linear-gradient(135deg, #1d4ed8, #0891b2);
+      color: white;
+      border: none;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s;
+      letter-spacing: 0.5px;
+    }
+    #btn-analyze:hover   { opacity: 0.88; }
+    #btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Loader ── */
+    #loader {
+      display: none;
+      text-align: center;
+      padding: 32px;
+    }
+    .spinner {
+      width: 48px; height: 48px;
+      border: 4px solid #334155;
+      border-top-color: #0891b2;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Résultat ── */
+    #result { display: none; }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .label-badge {
+      padding: 10px 22px;
+      border-radius: 30px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+    }
+    .label-reproductible    { background: #14532d; color: #4ade80; }
+    .label-partiel          { background: #7c2d12; color: #fb923c; }
+    .label-non_reproductible{ background: #7f1d1d; color: #f87171; }
+
+    .score-circle {
+      width: 80px; height: 80px;
+      border-radius: 50%;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      background: #0f172a;
+      border: 3px solid #0891b2;
+      margin-left: auto;
+    }
+    .score-circle .val { font-size: 1.4rem; font-weight: 800; color: #38bdf8; }
+    .score-circle .lbl { font-size: 0.65rem; color: #64748b; }
+
+    /* ── Stats grid ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+    }
+    .stat-card .val { font-size: 1.8rem; font-weight: 800; color: #7dd3fc; }
+    .stat-card .lbl { font-size: 0.78rem; color: #64748b; margin-top: 4px; }
+
+    /* ── Méthode ── */
+    .method-tag {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+    .method-tag.ml    { background: #312e81; color: #a5b4fc; }
+    .method-tag.rules { background: #164e63; color: #67e8f9; }
+
+    /* ── Problèmes ── */
+    .section-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 10px;
+    }
+    .problem-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #7f1d1d22;
+      border-left: 3px solid #ef4444;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+    }
+    .reco-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      background: #14532d22;
+      border-left: 3px solid #22c55e;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 0.88rem;
+      color: #86efac;
+    }
+
+    /* ── Détails cellules ── */
+    .cells-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 10px;
+    }
+    .cells-table th {
+      background: #0f172a;
+      padding: 10px 14px;
+      text-align: left;
+      color: #64748b;
+      font-weight: 600;
+    }
+    .cells-table td {
+      padding: 10px 14px;
+      border-bottom: 1px solid #1e293b;
+    }
+    .status-match    { color: #4ade80; font-weight: 600; }
+    .status-mismatch { color: #fb923c; font-weight: 600; }
+    .status-error    { color: #f87171; font-weight: 600; }
+
+    /* ── Footer ── */
+    footer {
+      text-align: center;
+      padding: 30px;
+      color: #475569;
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔬</div>
+  <div>
+    <h1>NotebookChecker</h1>
+    <p>Vérification automatique de la reproductibilité — ENASTIC N'Djaména</p>
+  </div>
+  <div class="badge">Projet IA ·  L3 INFORMATIQUE </div>
+</header>
+
+<main>
+
+  <!-- Card Upload -->
+  <div class="card">
+    <h2>📂 Analyser un Notebook Jupyter</h2>
+
+    <div class="dropzone" id="dropzone">
+      <div class="icon">📓</div>
+      <p>Glisse ton fichier ici ou <span>clique pour choisir</span></p>
+      <p style="font-size:0.8rem; margin-top:6px; color:#475569;">.ipynb uniquement</p>
+      <div id="file-name"></div>
+    </div>
+    <input type="file" id="file-input" accept=".ipynb" />
+
+    <div class="method-group">
+      <div class="method-btn active" data-method="rules">
+        📏 Règles (rapide)
+      </div>
+      <div class="method-btn" data-method="ml">
+        🤖 Machine Learning
+      </div>
+    </div>
+
+    <button id="btn-analyze" disabled>
+      🚀 Lancer l'analyse
+    </button>
+  </div>
+
+  <!-- Loader -->
+  <div id="loader">
+    <div class="spinner"></div>
+    <p style="color:#64748b;">Analyse en cours dans Docker...</p>
+  </div>
+
+  <!-- Résultat -->
+  <div class="card" id="result">
+    <h2>📊 Résultat de l'Analyse</h2>
+
+    <div class="result-header">
+      <div>
+        <div class="label-badge" id="label-badge">—</div>
+        <div class="method-tag" id="method-tag" style="margin-top:10px;">—</div>
+      </div>
+      <div class="score-circle">
+        <div class="val" id="score-val">—</div>
+        <div class="lbl">SCORE</div>
+      </div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="val" id="stat-ok">—</div>
+        <div class="lbl">Cellules OK</div>
+      </div>
+      <div class="stat-card">
+        <div class="val" id="stat-err">—</div>
+        <div class="lbl">Erreurs</div>
+      </div>
+      <div class="stat-card">
+        <div class="val" id="stat-time">—</div>
+        <div class="lbl">Temps (s)</div>
+      </div>
+    </div>
+
+    <!-- Problèmes -->
+    <div id="problems-section">
+      <div class="section-title">⚠ Problèmes détectés</div>
+      <div id="problems-list"></div>
+    </div>
+
+    <!-- Recommandations -->
+    <div id="recos-section" style="margin-top:20px;">
+      <div class="section-title">✅ Recommandations</div>
+      <div id="recos-list"></div>
+    </div>
+
+    <!-- Détail cellules -->
+    <div style="margin-top:24px;">
+      <div class="section-title">🔍 Détail par cellule</div>
+      <table class="cells-table">
+        <thead>
+          <tr>
+            <th>Cellule</th>
+            <th>Statut</th>
+          </tr>
+        </thead>
+        <tbody id="cells-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  NotebookChecker · L3 Informatique / IA · ENASTIC 2025–2026
+</footer>
+
+<script>
+  // ── Sélection fichier ──────────────────────────────────
+  const dropzone  = document.getElementById('dropzone');
+  const fileInput = document.getElementById('file-input');
+  const fileName  = document.getElementById('file-name');
+  const btnAnalyze= document.getElementById('btn-analyze');
+  let selectedFile = null;
+  let selectedMethod = 'rules';
+
+  dropzone.addEventListener('click', () => fileInput.click());
+
+  dropzone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropzone.classList.add('drag-over');
+  });
+  dropzone.addEventListener('dragleave', () =>
+    dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.name.endsWith('.ipynb')) setFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  function setFile(file) {
+    selectedFile = file;
+    fileName.textContent = '📄 ' + file.name;
+    btnAnalyze.disabled = false;
+  }
+
+  // ── Méthode ───────────────────────────────────────────
+  document.querySelectorAll('.method-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.method-btn')
+              .forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedMethod = btn.dataset.method;
+    });
+  });
+
+  // ── Analyse ───────────────────────────────────────────
+  btnAnalyze.addEventListener('click', async () => {
+    if (!selectedFile) return;
+
+    document.getElementById('loader').style.display = 'block';
+    document.getElementById('result').style.display = 'none';
+    btnAnalyze.disabled = true;
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    formData.append('method', selectedMethod);
+
+    try {
+      const resp = await fetch('/check', {
+        method: 'POST', body: formData
+      });
+      const data = await resp.json();
+      afficherResultat(data);
+    } catch (err) {
+      alert('Erreur de connexion au serveur.');
+    } finally {
+      document.getElementById('loader').style.display = 'none';
+      btnAnalyze.disabled = false;
+    }
+  });
+
+  // ── Affichage résultat ────────────────────────────────
+  function afficherResultat(data) {
+    const cl    = data.classification;
+    const stats = data.statistiques;
+
+    // Badge label
+    const badge = document.getElementById('label-badge');
+    badge.textContent = cl.label.replace('_', ' ').toUpperCase();
+    badge.className = 'label-badge label-' + cl.label;
+
+    // Méthode
+    const mtag = document.getElementById('method-tag');
+    mtag.textContent = cl.methode === 'machine_learning'
+      ? '🤖 Machine Learning (' + cl.confiance + '%)'
+      : '📏 Règles (' + cl.confiance + '%)';
+    mtag.className = 'method-tag ' +
+      (cl.methode === 'machine_learning' ? 'ml' : 'rules');
+
+    // Score
+    document.getElementById('score-val').textContent =
+      stats.score.toFixed(0) + '%';
+
+    // Stats
+    document.getElementById('stat-ok').textContent   = stats.cellules_ok;
+    document.getElementById('stat-err').textContent  = stats.cellules_erreur;
+    document.getElementById('stat-time').textContent = stats.temps_exec_sec;
+
+    // Problèmes
+    const probList = document.getElementById('problems-list');
+    probList.innerHTML = '';
+    if (cl.problemes && cl.problemes.length > 0) {
+      cl.problemes.forEach(p => {
+        probList.innerHTML +=
+          `<div class="problem-item">⚠ ${p.replace(/_/g,' ')}</div>`;
+      });
+    } else {
+      probList.innerHTML =
+        '<p style="color:#4ade80;font-size:0.88rem;">Aucun problème détecté ✓</p>';
+    }
+
+    // Recommandations
+    const recoList = document.getElementById('recos-list');
+    recoList.innerHTML = '';
+    if (cl.recommandations && cl.recommandations.length > 0) {
+      cl.recommandations.forEach(r => {
+        recoList.innerHTML += `<div class="reco-item">💡 ${r}</div>`;
+      });
+    } else {
+      recoList.innerHTML =
+        '<p style="color:#64748b;font-size:0.88rem;">Aucune recommandation.</p>';
+    }
+
+    // Détail cellules
+    const tbody = document.getElementById('cells-body');
+    tbody.innerHTML = '';
+    if (data.details_cellules && data.details_cellules.length > 0) {
+      data.details_cellules.forEach(c => {
+        const cls = 'status-' + c.status;
+        const icon = c.status === 'match' ? '✅'
+                   : c.status === 'error' ? '❌' : '⚠';
+        tbody.innerHTML +=
+          `<tr>
+            <td>Cellule ${c.cellule}</td>
+            <td class="${cls}">${icon} ${c.status}</td>
+          </tr>`;
+      });
+    } else {
+      tbody.innerHTML =
+        '<tr><td colspan="2" style="color:#64748b;">Aucun détail disponible.</td></tr>';
+    }
+
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('result').scrollIntoView({ behavior: 'smooth' });
+  }
+</script>
+
+</body>
+</html>
